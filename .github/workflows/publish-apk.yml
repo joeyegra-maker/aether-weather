@@ -1,0 +1,41 @@
+name: Publish Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'publish.trigger'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download and verify the built APK
+        run: |
+          curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
+            "https://tmpfiles.org/dl/1798019992.0d9a436e1bc00f22/wUAR4j9eAqc4/aetherweather.apk" \
+            -o AetherWeather.apk
+          echo "8c804c107b33a869de5c5b63deb74902952d15c303140bb63d03f49e9a02b3ca  AetherWeather.apk" | sha256sum -c -
+          ls -lh AetherWeather.apk
+
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.0"
+          NOTES="Aether Weather v1.0.0 - a true 3D weather app for Android 8.0 and newer.
+
+          Download AetherWeather.apk below, open it on your phone, and allow install from this source."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" AetherWeather.apk --clobber
+          else
+            gh release create "$TAG" AetherWeather.apk --title "Aether Weather v1.0.0" --notes "$NOTES" --latest
+          fi
